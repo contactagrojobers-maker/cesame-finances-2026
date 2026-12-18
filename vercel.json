@@ -1,3 +1,8 @@
 {
-  "version": 2
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/sessions", "destination": "/api/workspace?module=sessions" },
+    { "source": "/api/health", "destination": "/api/system?op=health" },
+    { "source": "/api/client-log", "destination": "/api/system?op=client-log" }
+  ]
 }

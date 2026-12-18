@@ -118,7 +118,11 @@ const actions = {
   }
 };
 
+const sessionsHandler = require('./_sessions');
+
 module.exports = async (req, res) => {
+  /* /api/sessions est redirigé ici (limite de 12 fonctions sur l'offre gratuite de Vercel). */
+  if (req.query && req.query.module === 'sessions') return sessionsHandler(req, res);
   try {
     const user = await currentUser(req);
     if (!user) return send(res, 401, { error: 'Session expirée. Veuillez vous reconnecter.', code: 'session' });

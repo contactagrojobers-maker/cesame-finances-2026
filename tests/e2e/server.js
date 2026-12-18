@@ -19,6 +19,10 @@ http.createServer((req, res) => {
     if (u.pathname === '/__ws') { const t = global.__db ? global.__db.tables : {}; res.end(JSON.stringify({ tasks: t.tasks, issues: t.issues })); return; }
     if (u.pathname === '/__logs') { res.end(JSON.stringify(global.__db ? global.__db.tables.client_logs : [])); return; }
     if (u.pathname === '/__db') { res.end(JSON.stringify(global.__db ? global.__db.tables.app_state[0] : null)); return; }
+    /* Mêmes redirections que sur Vercel (vercel.json). */
+    const rewrites = (JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).rewrites || []);
+    const rw = rewrites.find(r => r.source === u.pathname);
+    if (rw) { const d = url.parse(rw.destination, true); u.pathname = d.pathname; u.query = { ...u.query, ...d.query }; }
     if (u.pathname.startsWith('/api/')) {
       const file = path.join(root, u.pathname + '.js');
       if (!fs.existsSync(file)) { res.statusCode = 404; return res.end('{}'); }

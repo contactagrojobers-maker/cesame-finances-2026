@@ -23,6 +23,8 @@ jobs:
         run: |
           pip install playwright openpyxl
           python -m playwright install --with-deps chromium
+      - name: Limite de fonctions Vercel
+        run: node tests/check-functions.js
       - name: Logique de fusion des modifications
         run: node tests/unit-changes.js
       - name: Scénarios réels dans un navigateur

@@ -6,7 +6,7 @@
   const monthStart=()=>new Date().toISOString().slice(0,7)+'-01';
   const monthEnd=()=>{const date=new Date(`${monthStart()}T12:00:00`);date.setMonth(date.getMonth()+1);date.setDate(0);return date.toISOString().slice(0,10);};
   const moduleModal=document.querySelector('#schoolingModal');
-  const openModuleModal=(title,fields,handler)=>{document.querySelector('#schoolingModalTitle').textContent=title;document.querySelector('#schoolingFields').innerHTML=fields;document.querySelector('#schoolingForm').onsubmit=handler;moduleModal.classList.remove('hidden');};
+  const openModuleModal=(title,fields,handler)=>{document.querySelector('#schoolingModalTitle').textContent=title;document.querySelector('#schoolingFields').innerHTML=fields;if(document.body.classList.contains('teachers-limited')){const amount=document.querySelector('#schoolingFields input[name="amount"]');if(amount){amount.required=false;amount.closest('label').style.display='none';}}document.querySelector('#schoolingForm').onsubmit=handler;moduleModal.classList.remove('hidden');};
   const closeModuleModal=()=>moduleModal.classList.add('hidden');
   const specialtyOptions=(selected='')=>`<option value="">Sans spécialité précise</option>${schoolSpecialties().map(item=>`<option value="${item.id}" ${item.id===selected?'selected':''}>${escape(item.name)}</option>`).join('')}`;
   const teacherOptions=(selected='')=>`<option value="">Non affecté pour l’instant</option>${data.teachers.map(item=>`<option value="${item.id}" ${item.id===selected?'selected':''}>${escape(item.name)}</option>`).join('')}`;

@@ -16,7 +16,7 @@ function anon() { const c = config(); return createClient(c.SUPABASE_URL, c.SUPA
 function send(res, status, body) { res.setHeader('Cache-Control', 'no-store'); res.status(status).json(body); }
 
 async function profileOf(userId) {
-  const { data, error } = await admin().from('profiles').select('id,email,name,role,active').eq('id', userId).maybeSingle();
+  const { data, error } = await admin().from('profiles').select('id,email,name,role,active,teachers_access').eq('id', userId).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -76,4 +76,10 @@ function auditEntry(text, req) {
   };
 }
 
-module.exports = { admin, anon, send, currentUser, profileOf, state, readState, mutate, visibleFinance, auditEntry, emptyState, MANAGERS };
+/* Accès à la page Formateurs : 'full' (tout, montants compris), 'pedagogic' (formateurs et modules sans montants) ou null. */
+function teachersAccess(user) {
+  if (!user) return null;
+  if (MANAGERS.includes(user.role)) return 'full';
+  return user.teachers_access === 'full' || user.teachers_access === 'pedagogic' ? user.teachers_access : null;
+}
+module.exports = { teachersAccess, admin, anon, send, currentUser, profileOf, state, readState, mutate, visibleFinance, auditEntry, emptyState, MANAGERS };

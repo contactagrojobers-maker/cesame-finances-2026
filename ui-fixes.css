@@ -8,3 +8,7 @@ select.pill{display:block;width:auto;margin:0;background:#fff;cursor:pointer}
 #quickAdd{display:none!important}
 
 .login-error{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fdecea;color:#b42318;font-size:14px;font-weight:600;line-height:1.4}
+
+/* Accès « Formateurs » limité (sans montants) */
+.teachers-limited #teachers .teacher-summary,.teachers-limited #teachers .teacher-due,.teachers-limited #teachers .teacher-card footer,.teachers-limited #teachers .module-row strong{display:none !important}
+.teachers-limited #teachers .page-toolbar p{visibility:hidden}

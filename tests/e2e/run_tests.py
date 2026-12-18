@@ -63,6 +63,26 @@ def test_erreur_connexion(browser, errors):
     check('Les erreurs du navigateur sont remontées au serveur', any('erreur de test volontaire' in l['message'] for l in logs))
     errors[:] = [e for e in errors if 'erreur de test volontaire' not in e]
 
+def test_acces_formateurs(browser, errors):
+    _, sco = login(browser, 'sco@x.cm', errors)
+    check('Scolarité sans accès : menu Formateurs caché', not sco.is_visible('[data-page="teachers"]'))
+    _, full = login(browser, 'full@x.cm', errors)
+    full.click('[data-page="teachers"]'); full.wait_for_selector('#teacherCards .teacher-card')
+    check('Accès complet : montants visibles', full.is_visible('#teachers .teacher-due') and full.is_visible('#teachers .teacher-summary'))
+    _, ped = login(browser, 'peda@x.cm', errors)
+    ped.click('[data-page="teachers"]'); ped.wait_for_selector('#teacherCards .teacher-card')
+    check('Accès limité : page Formateurs ouverte, montants cachés', ped.is_visible('#teacherCards .teacher-card') and not ped.is_visible('#teachers .teacher-due') and not ped.is_visible('#teachers .teacher-summary') and not ped.is_visible('#teachers .module-row strong'))
+    ped.click('[data-edit-teaching-module="MOD-1"]'); ped.wait_for_selector('#schoolingModal:not(.hidden)')
+    check('Accès limité : champ « Rémunération » caché', not ped.is_visible('#schoolingFields input[name="amount"]'))
+    ped.fill('#schoolingFields input[name="hours"]', '30'); ped.click('#schoolingForm button[type=submit]'); time.sleep(3)
+    m = next(x for x in db()['document']['trainingModules'] if x['id'] == 'MOD-1')
+    check('Accès limité : modification enregistrée, rémunération inchangée', m['hours'] == 30 and m['amount'] == 60000, str(m))
+    ped.evaluate("()=>{const m=data.trainingModules.find(x=>x.id==='MOD-1');m.amount=1;const t=data.teachers.find(x=>x.id==='FOR-1');t.paid=999999;t.due=0;save();}"); time.sleep(4)
+    d = db()['document']; m = next(x for x in d['trainingModules'] if x['id'] == 'MOD-1'); t = next(x for x in d['teachers'] if x['id'] == 'FOR-1')
+    check('Accès limité : impossible de modifier un montant, même en forçant', m['amount'] == 60000 and t['paid'] == 10000 and t['due'] == 50000, f"module {m['amount']} payé {t['paid']} dû {t['due']}")
+    ped.evaluate("()=>{data.trainingModules.push({id:'MOD-2',name:'Module B',hours:10,amount:0,teacherId:'',specialtyId:'',periodStart:'2026-12-01',periodEnd:'2026-12-31'});save();}"); time.sleep(4)
+    check('Accès limité : ajout d’un module possible', any(x['id'] == 'MOD-2' for x in db()['document']['trainingModules']))
+
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
     a.evaluate("()=>openModal('income')"); a.fill('#formFields input[name=label]', 'Versement A'); a.fill('#formFields input[name=amount]', '5000')
@@ -121,7 +141,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

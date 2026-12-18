@@ -26,7 +26,7 @@ def check(name, ok, detail=''):
 def login(browser, email, errors):
     ctx = browser.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 900})
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errors.append(f'{email}: {e}'))
-    pg.goto(BASE + '/'); pg.fill('#email', email); pg.fill('#loginForm input[type=password]', 'motdepasse')
+    pg.goto(BASE + '/'); pg.fill('#email', email); pg.fill('#password', 'motdepasse')
     pg.click('#loginForm button[type=submit]'); pg.wait_for_selector('#appView:not(.hidden)')
     return ctx, pg
 
@@ -41,6 +41,16 @@ def scenario(fn, ttl=3600):
             browser.close()
     finally:
         proc.terminate(); proc.wait()
+
+def test_oeil(browser, errors):
+    ctx = browser.new_context(viewport={'width': 1300, 'height': 850}); pg = ctx.new_page(); pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.goto(BASE + '/'); pg.fill('#email', 'dir@x.cm'); pg.fill('#password', 'motdepasse')
+    pg.click('#loginForm .pw-toggle')
+    check('L’œil affiche le mot de passe saisi', pg.get_attribute('#password', 'type') == 'text')
+    pg.screenshot(path=os.path.join(tempfile.gettempdir(), 'cesame-login.png'))
+    pg.click('#loginForm button[type=submit]'); pg.wait_for_selector('#appView:not(.hidden)', timeout=8000)
+    check('Connexion possible avec le mot de passe affiché', True)
+    check('Le mot de passe est remasqué après envoi', pg.get_attribute('#password', 'type') == 'password')
 
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
@@ -100,7 +110,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

@@ -207,7 +207,7 @@ document.querySelector('#loginForm').addEventListener('submit', async event => {
   const button = event.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true; button.textContent = 'Connexion…';
   try {
-    const result = await rawApi('/api/login', { method: 'POST', body: JSON.stringify({ email: document.querySelector('#email').value, password: event.currentTarget.querySelector('input[type="password"]').value }) });
+    const result = await rawApi('/api/login', { method: 'POST', body: JSON.stringify({ email: document.querySelector('#email').value, password: document.querySelector('#password').value }) });
     storeSession(result.token, result.refreshToken);
     enterApp(result.user, result.finance);
   } catch (error) { toast(error.message); }

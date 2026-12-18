@@ -31,8 +31,8 @@
           <h2>Bienvenue</h2>
           <p class="muted">Connectez-vous à CESAME Finances.</p>
           <form id="loginForm">
-            <label>Adresse e-mail<input id="email" type="email" value="promoteur@cesame.cm" required /></label>
-            <label>Mot de passe<input type="password" value="cesame2026" required /></label>
+            <label>Adresse e-mail<input id="email" type="email" autocomplete="username" placeholder="votre.adresse@email.com" required /></label>
+            <label>Mot de passe<input id="password" type="password" autocomplete="current-password" required /></label>
             <button class="primary full" type="submit">Se connecter <span>→</span></button>
           </form>
           <p class="hint">Votre rôle est automatiquement associé à votre compte.</p>
@@ -109,7 +109,7 @@
     <div id="toast" class="toast hidden"></div>
     <script src="app.js?v=20261218-1"></script>
     <script src="changes.js?v=20261218-2"></script>
-    <script src="cloud.js?v=20261218-3"></script>
+    <script src="cloud.js?v=20261218-4"></script>
     <script src="admin.js?v=20260902-2"></script>
     <script src="admin-fix.js?v=20260902-2"></script>
     <script src="operations-fix.js?v=20260902-2"></script>
@@ -135,5 +135,6 @@
     <script>
       (() => { const button=document.querySelector('#mobileMenu'), sidebar=document.querySelector('.sidebar'), backdrop=document.querySelector('#menuBackdrop'); if(!button||!sidebar||!backdrop)return; const close=()=>{sidebar.classList.remove('mobile-open');backdrop.classList.add('hidden');button.setAttribute('aria-expanded','false')}; const open=()=>{sidebar.classList.add('mobile-open');backdrop.classList.remove('hidden');button.setAttribute('aria-expanded','true')}; button.addEventListener('click',()=>sidebar.classList.contains('mobile-open')?close():open());backdrop.addEventListener('click',close);document.querySelector('#nav').addEventListener('click',()=>{if(window.innerWidth<=1020)close()});window.addEventListener('resize',()=>{if(window.innerWidth>1020)close()}); })();
     </script>
+      <script src="password-toggle.js?v=20261218-1"></script>
   </body>
 </html>

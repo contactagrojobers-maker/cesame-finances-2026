@@ -6,3 +6,5 @@
 select.pill{display:block;width:auto;margin:0;background:#fff;cursor:pointer}
 .staff-controls{margin:-4px 0 16px}.staff-controls label{display:flex;align-items:center;gap:10px;margin:0}.staff-controls select{width:auto;margin:0}
 #quickAdd{display:none!important}
+
+.login-error{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fdecea;color:#b42318;font-size:14px;font-weight:600;line-height:1.4}

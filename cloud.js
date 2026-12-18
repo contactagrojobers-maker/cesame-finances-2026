@@ -194,7 +194,8 @@ function enterApp(user, finance) {
   document.querySelector('#loginView').classList.add('hidden');
   document.querySelector('#appView').classList.remove('hidden');
   showSyncState(null);
-  renderAll();
+  try { renderAll(); }
+  catch (error) { if (window.cesameReport) window.cesameReport('affichage', error.message, { pile: String(error.stack || '').slice(0, 1500), role: user.role }); toast('Une partie de l’affichage n’a pas pu se charger. Rechargez la page si un élément manque.'); }
 }
 function showLogin() {
   document.querySelector('#appView').classList.add('hidden');
@@ -202,16 +203,29 @@ function showLogin() {
   showSyncState(sessionLost ? 'session' : null, 'Reconnectez-vous : vos modifications non enregistrées seront envoyées ensuite.');
 }
 
+const loginError = document.querySelector('#loginError');
+function showLoginError(message) { if (loginError) { loginError.textContent = message; loginError.hidden = !message; } }
 document.querySelector('#loginForm').addEventListener('submit', async event => {
   event.preventDefault(); event.stopImmediatePropagation();
   const button = event.currentTarget.querySelector('button[type="submit"]');
+  const email = document.querySelector('#email').value.trim();
+  const password = (document.querySelector('#password') || event.currentTarget.querySelector('input[data-pw], input[type="password"]')).value;
+  showLoginError('');
+  if (!email || !password) { showLoginError('Saisissez votre adresse e-mail et votre mot de passe.'); return; }
   button.disabled = true; button.textContent = 'Connexion…';
+  /* Délai maximum : on ne laisse jamais l'utilisateur devant un écran qui ne répond pas. */
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const result = await rawApi('/api/login', { method: 'POST', body: JSON.stringify({ email: document.querySelector('#email').value, password: document.querySelector('#password').value }) });
+    const result = await rawApi('/api/login', { method: 'POST', signal: controller.signal, body: JSON.stringify({ email, password }) });
     storeSession(result.token, result.refreshToken);
     enterApp(result.user, result.finance);
-  } catch (error) { toast(error.message); }
-  finally { button.disabled = false; button.innerHTML = 'Se connecter <span>→</span>'; }
+  } catch (error) {
+    const message = controller.signal.aborted ? 'Le serveur met trop de temps à répondre. Vérifiez la connexion Internet et réessayez.' : error.message;
+    showLoginError(message);
+    if (window.cesameReport && error.status !== 401) window.cesameReport('connexion', message, { statut: error.status || null, domaine: email.split('@')[1] || '' });
+  }
+  finally { clearTimeout(timeout); button.disabled = false; button.innerHTML = 'Se connecter <span>→</span>'; }
 }, { capture: true });
 
 document.querySelector('#logout').addEventListener('click', event => {
@@ -256,3 +270,4 @@ setInterval(pullRemote, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullRemote(); });
 window.addEventListener('online', () => { if (hasPendingChanges()) syncNow(); else pullRemote(); });
 window.addEventListener('beforeunload', event => { if (hasPendingChanges()) { event.preventDefault(); event.returnValue = ''; } });
+window.cesameCloudReady = true;

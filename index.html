@@ -7,9 +7,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <script src="diagnostics.js?v=20261218-1"></script>
     <link rel="stylesheet" href="styles.css?v=20260902-2" />
     <link rel="stylesheet" href="logo.css?v=20260902-2" />
-    <link rel="stylesheet" href="ui-fixes.css?v=20260902-2" />
+    <link rel="stylesheet" href="ui-fixes.css?v=20261218-1" />
     <link rel="stylesheet" href="reports-audit.css?v=20260902-3" />
     <style>
       .mobile-menu{display:none}.header-title{display:flex;align-items:center;gap:11px}.menu-backdrop{display:none}
@@ -34,7 +35,7 @@
             <label>Adresse e-mail<input id="email" type="email" autocomplete="username" placeholder="votre.adresse@email.com" required /></label>
             <label>Mot de passe<input id="password" type="password" autocomplete="current-password" required /></label>
             <button class="primary full" type="submit">Se connecter <span>→</span></button>
-          </form>
+          <p id="loginError" class="login-error" role="alert" hidden></p></form>
           <p class="hint">Votre rôle est automatiquement associé à votre compte.</p>
         </div>
       </section>
@@ -109,7 +110,7 @@
     <div id="toast" class="toast hidden"></div>
     <script src="app.js?v=20261218-1"></script>
     <script src="changes.js?v=20261218-2"></script>
-    <script src="cloud.js?v=20261218-4"></script>
+    <script src="cloud.js?v=20261218-5"></script>
     <script src="admin.js?v=20260902-2"></script>
     <script src="admin-fix.js?v=20260902-2"></script>
     <script src="operations-fix.js?v=20260902-2"></script>

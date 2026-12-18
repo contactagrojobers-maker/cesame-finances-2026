@@ -15,6 +15,7 @@ http.createServer((req, res) => {
   const u = url.parse(req.url, true); let body = '';
   req.on('data', c => body += c);
   req.on('end', async () => {
+    if (u.pathname === '/__logs') { res.end(JSON.stringify(global.__db ? global.__db.tables.client_logs : [])); return; }
     if (u.pathname === '/__db') { res.end(JSON.stringify(global.__db ? global.__db.tables.app_state[0] : null)); return; }
     if (u.pathname.startsWith('/api/')) {
       const file = path.join(root, u.pathname + '.js');

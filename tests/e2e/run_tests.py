@@ -11,6 +11,7 @@ CHROME = os.environ.get('CHROME_PATH')  # facultatif
 results = []
 
 def db(): return json.loads(urllib.request.urlopen(BASE + '/__db').read())
+def db_logs(): return json.loads(urllib.request.urlopen(BASE + '/__logs').read())
 
 def server(ttl=3600):
     env = dict(os.environ, TOKEN_TTL=str(ttl))
@@ -51,6 +52,16 @@ def test_oeil(browser, errors):
     pg.click('#loginForm button[type=submit]'); pg.wait_for_selector('#appView:not(.hidden)', timeout=8000)
     check('Connexion possible avec le mot de passe affiché', True)
     check('Le mot de passe est remasqué après envoi', pg.get_attribute('#password', 'type') == 'password')
+
+def test_erreur_connexion(browser, errors):
+    pg = browser.new_context().new_page(); pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.goto(BASE + '/'); pg.fill('#email', 'dir@x.cm'); pg.fill('#password', 'mauvais')
+    pg.click('#loginForm button[type=submit]'); pg.wait_for_selector('#loginError:not([hidden])', timeout=8000)
+    check('Mauvais mot de passe : message clair et visible', 'incorrect' in pg.inner_text('#loginError'), pg.inner_text('#loginError'))
+    pg.evaluate("()=>setTimeout(()=>{throw new Error('erreur de test volontaire')},0)"); time.sleep(1.5)
+    logs = db_logs()
+    check('Les erreurs du navigateur sont remontées au serveur', any('erreur de test volontaire' in l['message'] for l in logs))
+    errors[:] = [e for e in errors if 'erreur de test volontaire' not in e]
 
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
@@ -110,7 +121,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

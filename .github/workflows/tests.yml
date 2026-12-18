@@ -1,0 +1,29 @@
+# Rejoue automatiquement les tests de stabilité à chaque modification du code.
+# Résultat visible dans l'onglet « Actions » du dépôt (coche verte = tout va bien).
+name: Tests de stabilite
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer les outils de test
+        run: |
+          pip install playwright openpyxl
+          python -m playwright install --with-deps chromium
+      - name: Logique de fusion des modifications
+        run: node tests/unit-changes.js
+      - name: Scénarios réels dans un navigateur
+        run: python tests/e2e/run_tests.py

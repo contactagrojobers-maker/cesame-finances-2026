@@ -6,6 +6,7 @@ const TOKEN_KEY = 'cesame-token', REFRESH_KEY = 'cesame-refresh', PENDING_KEY = 
 let accessToken = sessionStorage.getItem(TOKEN_KEY) || '';
 let refreshToken = sessionStorage.getItem(REFRESH_KEY) || '';
 let lastServerState = '';          /* dernière version reçue du serveur (texte JSON) */
+let lastChangeSignature = '', sameChangeCount = 0;
 let syncing = false, queuedSync = false, retryTimer = null, retryDelay = 5000, refreshing = null, sessionLost = false;
 
 const normalizeFinance = finance => {
@@ -28,7 +29,7 @@ const removeUniformPaymentsFromCash = () => {
   if (ids.size) data.incomes = data.incomes.filter(item => !ids.has(item.id));
 };
 const financialPayload = () => { removeUniformPaymentsFromCash(); return CesameChanges.pick(data); };
-const financialSnapshot = () => JSON.stringify(financialPayload());
+const financialSnapshot = () => CesameChanges.stable(financialPayload());
 const hasPendingChanges = () => Boolean(accessToken || refreshToken) && Boolean(lastServerState) && financialSnapshot() !== lastServerState;
 
 /* Remplace les données par la version du serveur en gardant les mêmes objets en mémoire
@@ -42,7 +43,7 @@ function adopt(next) {
     const list = listOf(next, path).map(item => {
       const prev = old.get(String(item.id));
       if (!prev || prev === item) return item;
-      Object.keys(prev).forEach(k => { if (!(k in item)) delete prev[k]; });
+      Object.keys(prev).forEach(k => { delete prev[k]; });  /* même objet, contenu et ordre du serveur */
       return Object.assign(prev, item);
     });
     const [a, b] = path.split('.');
@@ -136,6 +137,15 @@ async function syncNow() {
   if (sent === lastServerState) { showSyncState(null); return; }
   const changes = CesameChanges.diff(JSON.parse(lastServerState), JSON.parse(sent));
   if (CesameChanges.isEmpty(changes)) { lastServerState = sent; showSyncState(null); return; }
+  const signature = CesameChanges.stable(changes);
+  sameChangeCount = signature === lastChangeSignature ? sameChangeCount + 1 : 0;
+  lastChangeSignature = signature;
+  if (sameChangeCount >= 3) {
+    /* Sécurité : la même modification a déjà été enregistrée plusieurs fois, on ne la renvoie plus. */
+    lastServerState = sent; sameChangeCount = 0; showSyncState(null);
+    if (window.console) console.warn('CESAME : modification identique ignorée après 3 envois', changes);
+    return;
+  }
   syncing = true;
   const slow = setTimeout(() => showSyncState('saving', 'Enregistrement en cours…'), 800);
   try {
@@ -144,7 +154,7 @@ async function syncNow() {
     const current = financialSnapshot();
     /* Si l'utilisateur a encore modifié quelque chose pendant l'envoi, on le garde et on l'enverra juste après. */
     const stillPending = current === sent ? null : CesameChanges.diff(JSON.parse(sent), JSON.parse(current));
-    lastServerState = JSON.stringify(CesameChanges.pick(server));
+    lastServerState = CesameChanges.stable(CesameChanges.pick(server));
     const merged = stillPending ? { ...server, ...CesameChanges.apply(JSON.parse(lastServerState), stillPending) } : server;
     adopt(merged);
     save();
@@ -167,7 +177,7 @@ async function syncNow() {
 function enterApp(user, finance) {
   sessionLost = false;
   data = { ...normalizeFinance(finance), user };
-  lastServerState = JSON.stringify(CesameChanges.pick(data));
+  lastServerState = CesameChanges.stable(CesameChanges.pick(data));
   /* Modifications restées en attente lors d'une session expirée : on les réapplique pour les envoyer. */
   try {
     const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
@@ -233,7 +243,7 @@ async function pullRemote() {
     const result = await api('/api/finance');
     if (syncing || modalOpen() || hasPendingChanges()) return;  /* l'utilisateur a modifié entre-temps : on ne touche à rien */
     const remote = normalizeFinance(result.finance);
-    const remoteSnapshot = JSON.stringify(CesameChanges.pick(remote));
+    const remoteSnapshot = CesameChanges.stable(CesameChanges.pick(remote));
     if (remoteSnapshot !== lastServerState) {
       adopt(remote); save();
       lastServerState = remoteSnapshot;

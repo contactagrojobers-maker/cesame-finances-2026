@@ -28,6 +28,15 @@
     }
     holder[parts[parts.length - 1]] = list;
   }
+  /* Texte JSON « canonique » : clés triées, pour comparer le contenu sans tenir compte de l'ordre
+     (la base de données range les clés dans son propre ordre). */
+  function stable(value) {
+    if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).filter(function (k) { return value[k] !== undefined; }).sort().map(function (k) { return JSON.stringify(k) + ':' + stable(value[k]); }).join(',') + '}';
+    }
+    return value === undefined ? 'null' : JSON.stringify(value);
+  }
   function key(item) { return item && item.id !== undefined && item.id !== null ? String(item.id) : null; }
 
   /* Ce qui a changé entre « avant » (dernière version reçue du serveur) et « après » (écran actuel). */
@@ -35,7 +44,7 @@
     var changes = { upsert: {}, remove: {}, tail: {}, audit: [] };
     LISTS.forEach(function (path) {
       var oldMap = {};
-      getList(before, path).forEach(function (item) { var k = key(item); if (k) oldMap[k] = JSON.stringify(item); });
+      getList(before, path).forEach(function (item) { var k = key(item); if (k) oldMap[k] = stable(item); });
       var seen = {};
       var upserts = [];
       var list = getList(after, path);
@@ -45,7 +54,7 @@
       list.forEach(function (item, i) {
         var k = key(item); if (!k) return;
         seen[k] = true;
-        if (oldMap[k] !== JSON.stringify(item)) {
+        if (oldMap[k] !== stable(item)) {
           upserts.push(item);
           /* nouvel élément ajouté en fin de liste (et non en tête) */
           if (oldMap[k] === undefined && lastOld !== -1 && i > lastOld) tail.push(k);
@@ -57,8 +66,8 @@
       if (removed.length) changes.remove[path] = removed;
     });
     var oldAudit = {};
-    (Array.isArray(before && before.audit) ? before.audit : []).forEach(function (e) { oldAudit[JSON.stringify(e)] = true; });
-    changes.audit = (Array.isArray(after && after.audit) ? after.audit : []).filter(function (e) { return !oldAudit[JSON.stringify(e)]; });
+    (Array.isArray(before && before.audit) ? before.audit : []).forEach(function (e) { oldAudit[stable(e)] = true; });
+    changes.audit = (Array.isArray(after && after.audit) ? after.audit : []).filter(function (e) { return !oldAudit[stable(e)]; });
     return changes;
   }
 
@@ -128,7 +137,7 @@
     };
   }
 
-  var api = { diff: diff, apply: apply, isEmpty: isEmpty, validate: validate, pick: pick, LISTS: LISTS };
+  var api = { stable: stable, diff: diff, apply: apply, isEmpty: isEmpty, validate: validate, pick: pick, LISTS: LISTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CesameChanges = api;
 })(typeof window !== 'undefined' ? window : this);

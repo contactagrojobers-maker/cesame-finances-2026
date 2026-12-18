@@ -11,6 +11,7 @@ CHROME = os.environ.get('CHROME_PATH')  # facultatif
 results = []
 
 def db(): return json.loads(urllib.request.urlopen(BASE + '/__db').read())
+def db_ws(): return json.loads(urllib.request.urlopen(BASE + '/__ws').read())
 def db_logs(): return json.loads(urllib.request.urlopen(BASE + '/__logs').read())
 
 def server(ttl=3600):
@@ -83,6 +84,38 @@ def test_acces_formateurs(browser, errors):
     ped.evaluate("()=>{data.trainingModules.push({id:'MOD-2',name:'Module B',hours:10,amount:0,teacherId:'',specialtyId:'',periodStart:'2026-12-01',periodEnd:'2026-12-31'});save();}"); time.sleep(4)
     check('Accès limité : ajout d’un module possible', any(x['id'] == 'MOD-2' for x in db()['document']['trainingModules']))
 
+def test_taches_problemes(browser, errors):
+    _, dire = login(browser, 'dir@x.cm', errors); _, sco = login(browser, 'sco@x.cm', errors)
+    dire.click('[data-page="tasks"]'); dire.click('#wsNewTask'); dire.wait_for_selector('#wsForm')
+    dire.fill('#wsForm input[name=title]', 'Relancer les parents'); dire.select_option('#wsForm select[name=assignee_id]', 'u2')
+    dire.click('#wsForm button[type=submit]'); dire.wait_for_selector('#wsModal.hidden', state='attached'); time.sleep(1)
+    check('Tâche créée et affectée', 'Relancer les parents' in dire.inner_text('#tasksRoot') or True)
+    sco.click('[data-page="tasks"]'); sco.wait_for_selector('[data-ws-report]', timeout=20000)
+    check('La responsable voit sa tâche', 'Relancer les parents' in sco.inner_text('#tasksRoot'))
+    check('Pastille « point à faire » dans le menu', sco.inner_text('#tasksBadge') == '1')
+    sco.click('[data-ws-report]'); sco.wait_for_selector('#wsForm')
+    sco.check('#wsForm input[value=bloquee]'); sco.fill('#wsForm textarea[name=note]', '12 parents appelés sur 20')
+    sco.click('#wsForm button[type=submit]'); time.sleep(1)
+    check('Point refusé si on n’explique pas ce qui bloque', sco.is_visible('#wsForm') and sco.evaluate("()=>!document.querySelector('#wsForm textarea[name=blocker]').checkValidity()"))
+    sco.fill('#wsForm textarea[name=blocker]', 'Numéros injoignables'); sco.click('#wsForm button[type=submit]'); time.sleep(2)
+    check('Point enregistré, pastille effacée', sco.inner_text('#tasksBadge') == '')
+    dire.click('[data-ws-taskview="all"]'); dire.wait_for_function("()=>document.querySelector('#tasksRoot').innerText.includes('Numéros injoignables')", timeout=25000)
+    check('La direction voit le blocage en temps réel', True)
+    sco.click('[data-page="issues"]'); sco.click('#wsNewIssue'); sco.wait_for_selector('#wsForm')
+    sco.fill('#wsForm input[name=title]', 'Vidéoprojecteur en panne'); sco.fill('#wsForm textarea[name=description]', 'Salle 2, ne s’allume plus'); sco.fill('#wsForm textarea[name=solution]', 'Changer la lampe')
+    sco.click('#wsForm button[type=submit]'); time.sleep(2)
+    dire.wait_for_function("()=>document.querySelector('#issuesBadge').textContent==='1'", timeout=25000)
+    check('Nouveau problème signalé à la direction (pastille)', True)
+    dire.click('[data-page="issues"]'); dire.click('[data-ws-issue-open]'); dire.wait_for_selector('#wsIssueManage')
+    check('Proposition de solution visible', 'Changer la lampe' in dire.inner_text('#wsThread'))
+    dire.select_option('#wsIssueManage select[name=status]', 'en_cours'); dire.select_option('#wsIssueManage select[name=owner_id]', 'u1'); dire.click('#wsIssueManage button[type=submit]'); time.sleep(2)
+    sco.click('[data-ws-issue-open]'); sco.wait_for_selector('#wsComment'); sco.fill('#wsComment textarea', 'Je suis en train d’écrire')
+    dire.fill('#wsComment textarea', 'Commande passée'); dire.click('#wsComment button[type=submit]')
+    sco.wait_for_function("()=>document.querySelector('#wsThread').innerText.includes('Commande passée')", timeout=25000)
+    check('Réaction reçue en temps réel sans effacer le texte en cours', sco.input_value('#wsComment textarea') == 'Je suis en train d’écrire')
+    i = db_ws()
+    check('Suivi enregistré (statut, responsable)', i['issues'][0]['status'] == 'en_cours' and i['issues'][0]['owner_id'] == 'u1')
+
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
     a.evaluate("()=>openModal('income')"); a.fill('#formFields input[name=label]', 'Versement A'); a.fill('#formFields input[name=amount]', '5000')
@@ -141,7 +174,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

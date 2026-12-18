@@ -1,6 +1,6 @@
 // Faux Supabase en mémoire pour les tests automatiques (aucune vraie donnée).
 // Il range les clés JSON comme PostgreSQL (jsonb) pour reproduire le vrai comportement.
-const G = global.__db || (global.__db = { tables:{ client_logs:[], profiles:[
+const G = global.__db || (global.__db = { tables:{ client_logs:[], tasks:[], task_updates:[], issues:[], issue_comments:[], profiles:[
   {id:'u1',email:'dir@x.cm',name:'Kene Directeur',role:'Directeur',active:true},
   {id:'u3',email:'pro@x.cm',name:'Paul Promoteur',role:'Promoteur',active:true},
   {id:'u4',email:'peda@x.cm',name:'Sco Limitee',role:'Scolarité',active:true,teachers_access:'pedagogic'},
@@ -19,7 +19,8 @@ function q(table){let rows=()=>G.tables[table];const f=[];let op='select',payloa
  async function run(){await new Promise(r=>setTimeout(r,5));const match=rows().filter(r=>f.every(fn=>fn(r)));
   if(op==='select')return {data:JSON.parse(JSON.stringify(match)),error:null};
   if(op==='update'){match.forEach(r=>{Object.assign(r,JSON.parse(JSON.stringify(payload)));if(r.document)r.document=jsonbOrder(r.document)});return {data:ret?JSON.parse(JSON.stringify(match)):null,error:null}}
-  if(op==='insert'){(Array.isArray(payload)?payload:[payload]).forEach(x=>rows().push(JSON.parse(JSON.stringify(x))));return {data:[payload],error:null}}
+  if(op==='insert'){const list=(Array.isArray(payload)?payload:[payload]).map(x=>{const now=new Date().toISOString();const y=Object.assign({id:require('crypto').randomUUID(),created_at:now},table==='tasks'||table==='issues'?{updated_at:now}:{},JSON.parse(JSON.stringify(x)));rows().push(y);return y});return {data:list,error:null}}
+  if(false){return {data:[payload],error:null}}
   if(op==='delete'){G.tables[table]=rows().filter(r=>!f.every(fn=>fn(r)));return {data:null,error:null}}
   if(op==='upsert'){const ex=rows().find(r=>r.id===payload.id);if(ex)Object.assign(ex,JSON.parse(JSON.stringify(payload)));else rows().push(payload);return {data:null,error:null}}}
  return b;}

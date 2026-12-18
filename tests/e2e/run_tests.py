@@ -1,7 +1,7 @@
 """Tests automatiques de stabilité de CESAME Finances.
 Lancement : python3 tests/e2e/run_tests.py   (Node 22, Python 3, playwright et openpyxl installés)
 Chaque test démarre un serveur neuf avec de fausses données : aucune donnée réelle n'est utilisée."""
-import json, os, subprocess, sys, time, urllib.request, tempfile
+import json, os, subprocess, sys, time, urllib.request, urllib.parse, tempfile
 from playwright.sync_api import sync_playwright
 import openpyxl
 
@@ -116,6 +116,32 @@ def test_taches_problemes(browser, errors):
     i = db_ws()
     check('Suivi enregistré (statut, responsable)', i['issues'][0]['status'] == 'en_cours' and i['issues'][0]['owner_id'] == 'u1')
 
+def test_seances_appel(browser, errors):
+    ctx, dire = login(browser, 'dir@x.cm', errors)
+    for n in range(2):
+        dire.click('[data-page="sessions"]'); dire.click('#seNew'); dire.wait_for_selector('#seForm')
+        dire.select_option('#seForm select[name=module_id]', 'MOD-1')
+        dire.check('#seForm input[name=spec][value="SPE-1"]')
+        dire.click('.se-row[data-learner="APP-1"] [data-mark="absent"]')
+        dire.click('#seForm button[type=submit]'); dire.wait_for_selector('#seModal.hidden', state='attached'); time.sleep(1)
+    w = json.loads(urllib.request.urlopen(BASE + '/__sessions').read())
+    check('Séances et appel enregistrés', len(w['sessions']) == 2 and len(w['attendance']) == 4 and sum(a['status'] == 'absent' for a in w['attendance']) == 2, f"{len(w['sessions'])} séances, {len(w['attendance'])} appels")
+    dire.click('[data-se-tab="absences"]'); dire.wait_for_selector('.se-alerts')
+    check('Alerte : 2 absences dans la semaine', 'APPRENANT Un' in dire.inner_text('.se-alerts'))
+    dire.evaluate("()=>{window.__opened=[];window.open=u=>{window.__opened.push(u);return null;}}")
+    dire.click('[data-se-wa]'); url = dire.evaluate("()=>window.__opened.slice(-1)[0]||''")
+    check('Message WhatsApp d’absence prêt pour le parent', url.startswith('https://wa.me/237600000001?text=') and 'absent' in urllib.parse.unquote(url), urllib.parse.unquote(url)[:160])
+    with dire.expect_download() as d: dire.click('[data-se-export]')
+    check('Export Excel du registre d’absences', d.value.suggested_filename.endswith('.xlsx'))
+    dire.click('[data-se-tab="hours"]'); time.sleep(0.5)
+    check('Heures faites par le formateur calculées', '4 h / 20 h' in dire.inner_text('#sessionsRoot'))
+    dire.click('[data-page="schooling"]'); dire.click('[data-school-tab="insolvents"]'); dire.wait_for_selector('[data-wa-relance]')
+    dire.click('[data-wa-relance="APP-2"]'); url = dire.evaluate("()=>window.__opened.slice(-1)[0]||''")
+    check('Relance WhatsApp d’un parent insolvable', url.startswith('https://wa.me/237677000002?text=') and 'régulariser' in urllib.parse.unquote(url), urllib.parse.unquote(url)[:200])
+    _, sco = login(browser, 'sco@x.cm', errors)
+    sco.click('[data-page="sessions"]'); sco.wait_for_selector('#seNew', state='visible')
+    check('La scolarité a accès aux séances et à l’appel', sco.is_visible('#sessionsRoot'))
+
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
     a.evaluate("()=>openModal('income')"); a.fill('#formFields input[name=label]', 'Versement A'); a.fill('#formFields input[name=amount]', '5000')
@@ -174,7 +200,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

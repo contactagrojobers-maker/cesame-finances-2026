@@ -15,6 +15,7 @@ http.createServer((req, res) => {
   const u = url.parse(req.url, true); let body = '';
   req.on('data', c => body += c);
   req.on('end', async () => {
+    if (u.pathname === '/__sessions') { const t = global.__db ? global.__db.tables : {}; res.end(JSON.stringify({ sessions: t.class_sessions, attendance: t.attendance })); return; }
     if (u.pathname === '/__ws') { const t = global.__db ? global.__db.tables : {}; res.end(JSON.stringify({ tasks: t.tasks, issues: t.issues })); return; }
     if (u.pathname === '/__logs') { res.end(JSON.stringify(global.__db ? global.__db.tables.client_logs : [])); return; }
     if (u.pathname === '/__db') { res.end(JSON.stringify(global.__db ? global.__db.tables.app_state[0] : null)); return; }

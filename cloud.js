@@ -2,6 +2,7 @@
    - La session est renouvelée automatiquement (plus d'échec au bout d'une heure).
    - Seules les modifications sont envoyées : on n'écrase plus le travail des collègues.
    - Tant qu'une modification n'est pas enregistrée, un bandeau reste affiché et l'envoi est réessayé. */
+const CLIENT_VERSION = '2026-12-18.2';  /* à augmenter quand le serveur exige une nouvelle version du navigateur */
 const TOKEN_KEY = 'cesame-token', REFRESH_KEY = 'cesame-refresh', PENDING_KEY = 'cesame-pending';
 let accessToken = sessionStorage.getItem(TOKEN_KEY) || '';
 let refreshToken = sessionStorage.getItem(REFRESH_KEY) || '';
@@ -77,7 +78,7 @@ function showSyncState(kind, message) {
 async function rawApi(path, options = {}) {
   let response;
   try {
-    response = await fetch(path, { ...options, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}), ...(options.headers || {}) } });
+    response = await fetch(path, { ...options, cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Cesame-Client': CLIENT_VERSION, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}), ...(options.headers || {}) } });
   } catch {
     const error = Error('Pas de connexion Internet ou serveur injoignable.'); error.network = true; throw error;
   }

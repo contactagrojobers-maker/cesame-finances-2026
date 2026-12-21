@@ -7,7 +7,7 @@
     if(!teacher.cni){const cni=window.prompt(`Saisissez le numéro de CNI de ${teacher.name} :`,'');if(cni===null)return;teacher.cni=cni.trim();save();if(typeof syncNow==='function')syncNow();}
     const modules=Array.isArray(teacher.modules)?teacher.modules:[];
     const total=modules.reduce((sum,item)=>sum+Number(item.amount||0),0)||Number(teacher.due||0);
-    const specialty=data.schooling?.specialties?.find(item=>item.id===teacher.specialtyId);
+    const specialty={name:CesameScope.label(teacher,data.schooling?.specialties||[],'à préciser')};
     const starts=modules.map(item=>item.periodStart).filter(Boolean).sort();const ends=modules.map(item=>item.periodEnd).filter(Boolean).sort();
     const period=starts.length?`du ${formatDate(starts[0])} au ${formatDate(ends[ends.length-1])}`:'pour la période définie avec le Centre';
     const rows=modules.length?modules.map(item=>`<tr><td>${safe(item.name)}</td><td>${item.hours||0} heures</td><td>${money(item.amount||0)}</td></tr>`).join(''):`<tr><td>${safe(teacher.course||'Module à préciser')}</td><td>À préciser</td><td>${money(total)}</td></tr>`;

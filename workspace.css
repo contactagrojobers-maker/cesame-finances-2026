@@ -76,3 +76,19 @@ button.danger{color:var(--red)}
 .se-hours-row small{display:block;color:var(--muted);font-size:11.5px}
 .wa-btn{background:#e7f8ee !important;color:#128c4a !important;border-color:#b9e6cb !important}
 @media (max-width:760px){.se-hours-row{grid-template-columns:1fr auto}.se-hours-row .ws-progress{grid-column:1/-1}}
+
+/* Sélecteur de spécialités (troncs communs) */
+.scope-picker{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.scope-opt{display:flex !important;flex-direction:row !important;align-items:flex-start;gap:10px;cursor:pointer;padding:8px 10px;border-radius:10px;border:1px solid transparent;font-weight:400}
+.scope-opt:has(input:checked){border-color:var(--green);background:var(--pale)}
+.scope-opt input{margin-top:3px;width:auto}
+.scope-opt span{display:grid;gap:2px}
+.scope-opt small{color:var(--muted);font-size:12px}
+.scope-opt select{margin-top:4px;max-width:280px}
+.scope-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;max-height:240px;overflow:auto;padding:6px 10px;border-top:1px dashed var(--line)}
+.scope-list label{display:flex !important;flex-direction:row !important;align-items:center;gap:8px;font-weight:400;font-size:13.5px;cursor:pointer}
+.scope-list input{width:auto}
+.scope-list small{color:var(--muted)}
+.scope-disabled{opacity:.45}
+.teacher-head{position:relative}
+.teacher-edit{margin-left:auto;align-self:flex-start}

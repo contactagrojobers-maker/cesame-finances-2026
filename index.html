@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="styles.css?v=20260902-2" />
     <link rel="stylesheet" href="logo.css?v=20260902-2" />
     <link rel="stylesheet" href="ui-fixes.css?v=20261218-2" />
-    <link rel="stylesheet" href="workspace.css?v=20261218-2" />
+    <link rel="stylesheet" href="workspace.css?v=20261221-1" />
     <link rel="stylesheet" href="reports-audit.css?v=20260902-3" />
     <style>
       .mobile-menu{display:none}.header-title{display:flex;align-items:center;gap:11px}.menu-backdrop{display:none}
@@ -116,6 +116,7 @@
     <div id="schoolingModal" class="modal hidden"><div class="modal-card"><button type="button" class="close" data-close-schooling>×</button><p class="eyebrow green">SCOLARITÉ</p><h2 id="schoolingModalTitle">Scolarité</h2><form id="schoolingForm"><div id="schoolingFields"></div><div class="form-actions"><button type="button" class="secondary" data-close-schooling>Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form></div></div>
     <div id="toast" class="toast hidden"></div>
     <script src="app.js?v=20261218-3"></script>
+    <script src="scopes.js?v=20261221-1"></script>
     <script src="changes.js?v=20261218-2"></script>
     <script src="cloud.js?v=20261218-5"></script>
     <script src="admin.js?v=20261218-1"></script>
@@ -134,9 +135,9 @@
     <script src="forecasts.js?v=20260902-1"></script>
     <script src="scolarite-menu.js?v=20261218-3"></script>
 <script src="excel.js?v=20261218-1"></script>
-<script src="schooling.js?v=20261218-3"></script>
-    <script src="teaching-modules.js?v=20261218-1"></script>
-<script src="teacher-contracts.js?v=20261008-2"></script>
+<script src="schooling.js?v=20261221-1"></script>
+    <script src="teaching-modules.js?v=20261221-1"></script>
+<script src="teacher-contracts.js?v=20261221-1"></script>
     <script src="expense-analytics.js?v=20261022-1"></script>
     <script src="expense-sort.js?v=20261022-1"></script>
     <link rel="stylesheet" href="schooling.css?v=20261022-1" />
@@ -144,7 +145,7 @@
       (() => { const button=document.querySelector('#mobileMenu'), sidebar=document.querySelector('.sidebar'), backdrop=document.querySelector('#menuBackdrop'); if(!button||!sidebar||!backdrop)return; const close=()=>{sidebar.classList.remove('mobile-open');backdrop.classList.add('hidden');button.setAttribute('aria-expanded','false')}; const open=()=>{sidebar.classList.add('mobile-open');backdrop.classList.remove('hidden');button.setAttribute('aria-expanded','true')}; button.addEventListener('click',()=>sidebar.classList.contains('mobile-open')?close():open());backdrop.addEventListener('click',close);document.querySelector('#nav').addEventListener('click',()=>{if(window.innerWidth<=1020)close()});window.addEventListener('resize',()=>{if(window.innerWidth>1020)close()}); })();
     </script>
       <script src="whatsapp.js?v=20261218-1"></script>
-    <script src="sessions.js?v=20261218-1"></script>
+    <script src="sessions.js?v=20261221-1"></script>
     <script src="workspace.js?v=20261218-1"></script>
     <script src="password-toggle.js?v=20261218-1"></script>
   </body>

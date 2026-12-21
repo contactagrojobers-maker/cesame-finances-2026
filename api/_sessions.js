@@ -1,4 +1,5 @@
 const { admin, send, currentUser, state } = require('./_lib');
+const Scope = require('../scopes.js');
 
 /* Séances de cours (heures réellement faites par les formateurs) et appel des apprenants. */
 const STATUSES = ['present', 'absent', 'retard', 'excuse'];
@@ -38,7 +39,7 @@ async function saveSession(db, user, b) {
   if (duration <= 0 || duration > 12 * 60) fail('L’heure de fin doit être après l’heure de début (12 h au maximum).');
   const specialties = new Set(((doc.schooling || {}).specialties || []).map(s => s.id));
   let specialtyIds = (Array.isArray(b.specialty_ids) ? b.specialty_ids : []).map(String).filter(id => specialties.has(id));
-  if (!specialtyIds.length && module.specialtyId) specialtyIds = [module.specialtyId];
+  if (!specialtyIds.length) { const own = Scope.resolve(module, (doc.schooling || {}).specialties || []); if (own.length === 1) specialtyIds = own; }
   if (!specialtyIds.length) fail('Choisissez au moins une spécialité (classe) concernée.');
   const learners = new Map(((doc.schooling || {}).learners || []).map(l => [String(l.id), l]));
   const marks = (Array.isArray(b.attendance) ? b.attendance : []).slice(0, 500).map(a => ({ learner_id: String(a.learner_id), status: a.status, note: clean(a.note, 300) || null }))

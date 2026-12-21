@@ -50,7 +50,7 @@
     if (!modules().length) { toast('Programmez d’abord les modules dans la page Formateurs.'); return; }
     const s = session || { session_date: today(), start_time: '08:00', end_time: '10:00', specialty_ids: [] };
     const marks = new Map(attendanceOf(s.id).map(a => [a.learner_id, a.status]));
-    const moduleOptions = modules().slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(m => `<option value="${m.id}" ${m.id === s.module_id ? 'selected' : ''}>${esc(m.name)} — ${esc(m.specialtyId ? specName(m.specialtyId) : 'Tronc commun')} — ${esc(teacherName(m.teacherId))}</option>`).join('');
+    const moduleOptions = modules().slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(m => `<option value="${m.id}" ${m.id === s.module_id ? 'selected' : ''}>${esc(m.name)} — ${esc(CesameScope.label(m, school().specialties(), 'Toutes spécialités'))} — ${esc(teacherName(m.teacherId))}</option>`).join('');
     document.querySelector('#seTitle').textContent = s.id ? 'Modifier la séance' : 'Nouvelle séance';
     document.querySelector('#seBody').innerHTML = `<form id="seForm" class="form-grid">
       <label class="wide">Module enseigné<select name="module_id" required><option value="">Choisir…</option>${moduleOptions}</select></label>
@@ -58,7 +58,7 @@
       <label>De<input name="start_time" type="time" required value="${s.start_time || ''}" /></label>
       <label>À<input name="end_time" type="time" required value="${s.end_time || ''}" /></label>
       <label class="wide">Contenu de la séance (facultatif)<input name="topic" maxlength="300" value="${esc(s.topic || '')}" placeholder="Ex. Chapitre 3 : les premiers secours" /></label>
-      <div class="wide"><b>Classes concernées</b><div class="se-specs">${school().specialties().map(sp => `<label><input type="checkbox" name="spec" value="${sp.id}" ${s.specialty_ids.includes(sp.id) ? 'checked' : ''} /> ${esc(sp.name)}</label>`).join('')}</div></div>
+      <div class="wide"><b>Classes concernées</b> <small id="seScopeHint" class="muted"></small><div class="se-specs">${school().specialties().map(sp => `<label><input type="checkbox" name="spec" value="${sp.id}" ${s.specialty_ids.includes(sp.id) ? 'checked' : ''} /> ${esc(sp.name)}</label>`).join('')}</div></div>
       <div class="wide"><div class="se-roll-head"><b>Appel</b><span id="seCount"></span><button type="button" class="secondary small" data-se-allpresent>Tous présents</button></div><div id="seRoll" class="se-roll"></div></div>
       <p id="seError" class="login-error wide" hidden></p>
       <div class="form-actions wide"><button type="button" class="secondary" data-se-close>Annuler</button><button type="submit" class="primary">Enregistrer la séance et l’appel</button></div></form>`;
@@ -70,13 +70,21 @@
       count();
     };
     const count = () => { const rows = [...form.querySelectorAll('.se-row')]; const by = k => rows.filter(r => r.querySelector('.se-mark.on')?.dataset.mark === k).length; document.querySelector('#seCount').textContent = rows.length ? `${rows.length} apprenants · ${by('present')} présents · ${by('absent')} absents · ${by('retard')} retards · ${by('excuse')} excusés` : ''; };
-    form.module_id.onchange = () => { const m = modules().find(x => x.id === form.module_id.value); if (m && m.specialtyId) { form.querySelectorAll('input[name=spec]').forEach(i => { i.checked = i.value === m.specialtyId; }); drawRoll(); } };
+    /* Les classes proposées sont celles du module (tronc commun, département ou spécialités choisies). */
+    form.module_id.onchange = () => {
+      const m = modules().find(x => x.id === form.module_id.value); if (!m) return;
+      const ids = CesameScope.resolve(m, school().specialties());
+      const allowed = ids.length ? ids : school().specialties().map(sp => sp.id);
+      form.querySelectorAll('.se-specs label').forEach(l => { const input = l.querySelector('input'); const ok = allowed.includes(input.value); l.style.display = ok ? '' : 'none'; input.checked = ok && allowed.length <= 3; });
+      document.querySelector('#seScopeHint').textContent = `${CesameScope.label(m, school().specialties(), 'Toutes les spécialités')}${allowed.length > 3 ? ' — cochez les classes présentes à cette séance' : ''}`;
+      drawRoll();
+    };
     form.querySelectorAll('input[name=spec]').forEach(i => i.addEventListener('change', drawRoll));
     form.addEventListener('click', e => {
       const b = e.target.closest('.se-mark'); if (b) { const row = b.closest('.se-row'); row.querySelectorAll('.se-mark').forEach(x => x.classList.toggle('on', x === b)); marks.set(row.dataset.learner, b.dataset.mark); count(); }
       if (e.target.closest('[data-se-allpresent]')) { form.querySelectorAll('.se-row').forEach(row => { row.querySelectorAll('.se-mark').forEach(x => x.classList.toggle('on', x.dataset.mark === 'present')); marks.set(row.dataset.learner, 'present'); }); count(); }
     });
-    if (!s.id && !s.specialty_ids.length) form.module_id.onchange();
+    if (form.module_id.value) { const keep = s.specialty_ids.slice(); form.module_id.onchange(); if (s.id) form.querySelectorAll('input[name=spec]').forEach(i => { i.checked = keep.includes(i.value); }); drawRoll(); }
     drawRoll();
     form.onsubmit = async e => {
       e.preventDefault();
@@ -140,10 +148,10 @@
       S.alerts = alerts;
     }
     if (S.tab === 'hours') {
-      const rows = hoursByModule().filter(x => !S.specialty || x.module.specialtyId === S.specialty || !x.module.specialtyId);
+      const rows = hoursByModule().filter(x => !S.specialty || CesameScope.resolve(x.module, school().specialties()).includes(S.specialty) || !CesameScope.normalize(x.module));
       const byTeacher = new Map(); rows.forEach(x => { const k = x.module.teacherId || ''; const t = byTeacher.get(k) || { planned: 0, done: 0, rows: [] }; t.planned += x.planned; t.done += x.done; t.rows.push(x); byTeacher.set(k, t); });
       body = `<div class="panel"><div class="panel-head"><div><h3>Heures réellement faites par formateur</h3><p>Calculées à partir des séances pointées. La rémunération reste le forfait de chaque module.</p></div><button class="secondary" data-se-export-hours>⇩ Exporter (Excel)</button></div>
-      ${[...byTeacher.entries()].sort((a, b) => teacherName(a[0]).localeCompare(teacherName(b[0]))).map(([tid, t]) => `<div class="se-teacher"><div class="se-teacher-head"><b>${esc(tid ? teacherName(tid) : 'Modules sans formateur affecté')}</b><span>${fmtHours(t.done)} faites sur ${fmtHours(t.planned)} prévues</span></div>${t.rows.map(x => `<div class="se-hours-row"><span>${esc(x.module.name)}<small>${esc(x.module.specialtyId ? specName(x.module.specialtyId) : 'Tronc commun')} · ${x.count} séance(s)</small></span><div class="ws-progress"><span style="width:${x.planned ? Math.min(100, x.done / x.planned * 100) : 0}%;${x.done > x.planned && x.planned ? 'background:var(--orange)' : ''}"></span></div><b class="${x.done > x.planned && x.planned ? 'ws-late' : ''}">${fmtHours(x.done)} / ${fmtHours(x.planned)}</b></div>`).join('')}</div>`).join('') || '<p class="muted">Aucun module programmé.</p>'}</div>`;
+      ${[...byTeacher.entries()].sort((a, b) => teacherName(a[0]).localeCompare(teacherName(b[0]))).map(([tid, t]) => `<div class="se-teacher"><div class="se-teacher-head"><b>${esc(tid ? teacherName(tid) : 'Modules sans formateur affecté')}</b><span>${fmtHours(t.done)} faites sur ${fmtHours(t.planned)} prévues</span></div>${t.rows.map(x => `<div class="se-hours-row"><span>${esc(x.module.name)}<small>${esc(CesameScope.label(x.module, school().specialties(), 'Toutes spécialités'))} · ${x.count} séance(s)</small></span><div class="ws-progress"><span style="width:${x.planned ? Math.min(100, x.done / x.planned * 100) : 0}%;${x.done > x.planned && x.planned ? 'background:var(--orange)' : ''}"></span></div><b class="${x.done > x.planned && x.planned ? 'ws-late' : ''}">${fmtHours(x.done)} / ${fmtHours(x.planned)}</b></div>`).join('')}</div>`).join('') || '<p class="muted">Aucun module programmé.</p>'}</div>`;
     }
     root.innerHTML = tabs + body;
   }
@@ -165,7 +173,7 @@
     try {
       const ExcelJS = await CesameExcel.load(); const wb = new ExcelJS.Workbook();
       CesameExcel.sheet(wb, 'Heures par module', [{ header: 'Formateur', key: 'f', width: 26 }, { header: 'Module', key: 'm', width: 30 }, { header: 'Spécialité', key: 's', width: 28 }, { header: 'Heures prévues', key: 'p', width: 12 }, { header: 'Heures faites', key: 'd', width: 12 }, { header: 'Reste à faire', key: 'r', width: 12 }, { header: 'Séances', key: 'c', width: 10 }],
-        hoursByModule().map(x => ({ f: teacherName(x.module.teacherId), m: x.module.name, s: x.module.specialtyId ? specName(x.module.specialtyId) : 'Tronc commun', p: x.planned, d: x.done, r: Math.max(0, x.planned - x.done), c: x.count })).sort((a, b) => a.f.localeCompare(b.f)));
+        hoursByModule().map(x => ({ f: teacherName(x.module.teacherId), m: x.module.name, s: CesameScope.label(x.module, school().specialties(), 'Toutes spécialités'), p: x.planned, d: x.done, r: Math.max(0, x.planned - x.done), c: x.count })).sort((a, b) => a.f.localeCompare(b.f)));
       const all = (S.state.sessions || []).slice().sort((a, b) => (a.session_date + a.start_time).localeCompare(b.session_date + b.start_time));
       CesameExcel.sheet(wb, 'Séances', [{ header: 'Date', key: 'd', date: true, width: 12 }, { header: 'Horaire', key: 'h', width: 13 }, { header: 'Durée (h)', key: 'x', width: 10 }, { header: 'Module', key: 'm', width: 28 }, { header: 'Formateur', key: 'f', width: 24 }, { header: 'Classes', key: 'c', width: 40 }, { header: 'Contenu', key: 't', width: 40 }],
         all.map(s => ({ d: CesameExcel.toDate(s.session_date), h: `${s.start_time}-${s.end_time}`, x: Number(s.hours), m: s.module_name, f: teacherName(s.teacher_id), c: (s.specialty_ids || []).map(specName).join(', '), t: s.topic || '' })));

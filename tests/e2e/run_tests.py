@@ -142,6 +142,29 @@ def test_seances_appel(browser, errors):
     sco.click('[data-page="sessions"]'); sco.wait_for_selector('#seNew', state='visible')
     check('La scolarité a accès aux séances et à l’appel', sco.is_visible('#sessionsRoot'))
 
+def test_specialites_modules(browser, errors):
+    _, d = login(browser, 'dir@x.cm', errors)
+    d.click('[data-page="teachers"]'); d.click('#manageTeachingModules'); d.wait_for_selector('#addTeachingModule'); d.click('#addTeachingModule')
+    d.wait_for_selector('[data-scope-picker]')
+    check('Le formulaire de module propose toutes les spécialités', d.locator('[data-scope-list] input').count() == 4)
+    d.fill('#schoolingFields input[name=name]', 'Pharmacologie'); d.fill('#schoolingFields input[name=hours]', '30')
+    amt = d.locator('#schoolingFields input[name=amount]')
+    if amt.is_visible(): amt.fill('50000')
+    d.check('[data-scope-list] input[value="SPE-1"]'); d.check('[data-scope-list] input[value="SPE-4"]')
+    d.click('#schoolingForm button[type=submit]'); time.sleep(3)
+    m = next(x for x in db()['document']['trainingModules'] if x['name'] == 'Pharmacologie')
+    check('Module pour 2 spécialités enregistré', m.get('scope') == 'specific' and sorted(m.get('specialtyIds', [])) == ['SPE-1', 'SPE-4'], str({k: m.get(k) for k in ('scope', 'specialtyIds')}))
+    d.evaluate("()=>{data.trainingModules.push({id:'MOD-P',name:'Anatomie',hours:20,amount:0,teacherId:'',scope:'department',department:'Paramédical',specialtyIds:[],specialtyId:'',periodStart:'2026-12-01',periodEnd:'2026-12-31'});save();}"); time.sleep(3)
+    d.click('[data-page="sessions"]'); d.click('#seNew'); d.wait_for_selector('#seForm'); d.select_option('#seForm select[name=module_id]', 'MOD-P')
+    visible = d.evaluate("()=>[...document.querySelectorAll('.se-specs label')].filter(l=>l.style.display!=='none').map(l=>l.querySelector('input').value)")
+    check('Tronc commun Paramédical : seules les classes paramédicales sont proposées', sorted(visible) == ['SPE-2', 'SPE-3'], str(visible))
+    check('Libellé « Tronc commun Paramédical »', 'Tronc commun Paramédical' in d.inner_text('#seScopeHint'))
+    d.click('[data-se-close]')
+    d.click('[data-page="teachers"]'); d.click('[data-teacher-edit="FOR-1"]'); d.wait_for_selector('#schoolingFields [data-scope-picker]')
+    d.check('#schoolingFields input[type=radio][value=general]'); d.click('#schoolingForm button[type=submit]'); time.sleep(3)
+    t = next(x for x in db()['document']['teachers'] if x['id'] == 'FOR-1')
+    check('Formateur modifié : tronc commun général', t.get('scope') == 'general' and 'Tronc commun général' in d.inner_text('#teacherCards'), str(t.get('scope')))
+
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
     a.evaluate("()=>openModal('income')"); a.fill('#formFields input[name=label]', 'Versement A'); a.fill('#formFields input[name=amount]', '5000')
@@ -200,7 +223,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Spécialités et troncs communs', test_specialites_modules, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

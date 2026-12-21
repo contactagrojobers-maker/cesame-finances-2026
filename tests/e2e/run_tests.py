@@ -165,6 +165,16 @@ def test_specialites_modules(browser, errors):
     t = next(x for x in db()['document']['teachers'] if x['id'] == 'FOR-1')
     check('Formateur modifié : tronc commun général', t.get('scope') == 'general' and 'Tronc commun général' in d.inner_text('#teacherCards'), str(t.get('scope')))
 
+def test_contrats_par_mois(browser, errors):
+    _, d = login(browser, 'dir@x.cm', errors)
+    d.evaluate("()=>{data.trainingModules.push({id:'MOD-N',name:'Module novembre',hours:12,amount:24000,teacherId:'FOR-1',scope:'general',specialtyIds:[],specialtyId:'',periodStart:'2026-11-03',periodEnd:'2026-11-28'});data.teachers.find(t=>t.id==='FOR-1').cni='123';save();}"); time.sleep(3)
+    d.click('[data-page="teachers"]'); d.click('#teacherCards .teacher-card:has-text("Formateur Un") button:has-text("Contrat")'); d.wait_for_selector('#contractModal:not(.hidden)')
+    items = d.locator('#contractList .ws-item strong').all_inner_texts()
+    check('Un contrat par mois pour le même formateur', items == ['Contrat de décembre 2026', 'Contrat de novembre 2026'], str(items))
+    d.evaluate("()=>{window.__html='';window.open=()=>({document:{write:h=>{window.__html+=h},close(){}}})}")
+    d.click('[data-contract-open="2026-11"]'); html = d.evaluate("()=>window.__html")
+    check('Contrat de novembre : bons modules, période et référence', 'Module novembre' in html and 'Module A' not in html and 'CES-FOR-FOR-1-202611' in html and '3 novembre 2026' in html)
+
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
     a.evaluate("()=>openModal('income')"); a.fill('#formFields input[name=label]', 'Versement A'); a.fill('#formFields input[name=amount]', '5000')
@@ -223,7 +233,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Spécialités et troncs communs', test_specialites_modules, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Spécialités et troncs communs', test_specialites_modules, 3600), ('Contrats par mois', test_contrats_par_mois, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

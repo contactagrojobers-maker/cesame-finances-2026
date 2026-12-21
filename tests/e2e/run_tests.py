@@ -175,6 +175,29 @@ def test_contrats_par_mois(browser, errors):
     d.click('[data-contract-open="2026-11"]'); html = d.evaluate("()=>window.__html")
     check('Contrat de novembre : bons modules, période et référence', 'Module novembre' in html and 'Module A' not in html and 'CES-FOR-FOR-1-202611' in html and '3 novembre 2026' in html)
 
+def test_paiements_formateurs(browser, errors):
+    _, d = login(browser, 'dir@x.cm', errors)
+    d.evaluate("()=>{data.trainingModules.push({id:'MOD-N',name:'Module novembre',hours:12,amount:24000,teacherId:'FOR-1',scope:'general',specialtyIds:[],specialtyId:'',periodStart:'2026-11-03',periodEnd:'2026-11-28'});const t=data.teachers.find(t=>t.id==='FOR-1');t.due=74000;save();}"); time.sleep(3)
+    d.click('[data-page="teachers"]'); d.click('[data-teacher-pay="FOR-1"]'); d.wait_for_selector('#teacherPayModal:not(.hidden)')
+    txt = d.inner_text('#tpBody')
+    check('Suivi par mois : paiement antérieur réparti sur le mois le plus ancien', 'Avance versée' in txt and 'Non payé' in txt and 'Paiement antérieur' in txt, txt[:200].replace(chr(10),' '))
+    d.click('[data-tp-pay="2026-12"]'); d.fill('#tpForm input[name=amount]', '20000'); d.fill('#tpForm input[name=date]', '2026-12-15')
+    check('Le formulaire indique qu’il s’agit d’une avance', 'Avance' in d.inner_text('#tpKind'))
+    d.click('#tpForm button[type=submit]'); time.sleep(3)
+    doc = db()['document']; t = next(x for x in doc['teachers'] if x['id'] == 'FOR-1')
+    exp = next((x for x in doc['expenses'] if 'Formateur Un' in x['label'] and 'décembre' in x['label']), None)
+    check('Avance enregistrée avec sa date et sa sortie de caisse', any(p['contract'] == '2026-12' and p['amount'] == 20000 and p['date'] == '2026-12-15' and p['kind'] == 'avance' for p in t.get('payments', [])) and exp and exp['date'] == '2026-12-15' and exp['amount'] == 20000, str(exp))
+    check('Totaux du formateur à jour (payé 30 000, reste 54 000)', t['paid'] == 30000 and t['due'] == 54000, f"payé {t['paid']} dû {t['due']}")
+    d.click('[data-tp-pay="2026-12"]'); d.click('#tpForm button[type=submit]'); time.sleep(3)
+    check('Solde du mois : contrat de décembre « Payé »', 'Payé' in d.locator('.tp-contract').first.inner_text())
+    d.once('dialog', lambda dlg: dlg.accept())
+    d.locator('[data-tp-delete]').first.click(); time.sleep(3)
+    t = next(x for x in db()['document']['teachers'] if x['id'] == 'FOR-1')
+    check('Annulation d’un paiement (et de sa sortie)', len(t['payments']) == 1 and not any(x['id'] == t['payments'][0].get('expenseId') and False for x in [])) 
+    d.click('[data-tp-close]')
+    with d.expect_download() as dl: d.click('[data-tp-export]')
+    check('Export Excel des paiements par formateur et par mois', dl.value.suggested_filename.startswith('paiements-formateurs'))
+
 def test_simultane(browser, errors):
     _, a = login(browser, 'dir@x.cm', errors); _, b = login(browser, 'sco@x.cm', errors)
     a.evaluate("()=>openModal('income')"); a.fill('#formFields input[name=label]', 'Versement A'); a.fill('#formFields input[name=amount]', '5000')
@@ -233,7 +256,7 @@ def test_export(browser, errors):
     f = os.path.join(out, 'b.xlsx'); d.value.save_as(f)
     check('Export Excel des insolvables', openpyxl.load_workbook(f).worksheets[0].title.startswith('Insolvables'))
 
-for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Spécialités et troncs communs', test_specialites_modules, 3600), ('Contrats par mois', test_contrats_par_mois, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
+for name, fn, ttl in [('Œil du mot de passe', test_oeil, 3600), ('Erreur de connexion', test_erreur_connexion, 3600), ('Accès Formateurs', test_acces_formateurs, 3600), ('Tâches et problèmes', test_taches_problemes, 3600), ('Séances et appel', test_seances_appel, 3600), ('Spécialités et troncs communs', test_specialites_modules, 3600), ('Contrats par mois', test_contrats_par_mois, 3600), ('Paiements des formateurs', test_paiements_formateurs, 3600), ('Travail simultané', test_simultane, 3600), ('Boucle d’enregistrement', test_pas_de_boucle, 3600),
                       ('Session', test_session, 20), ('Coupure Internet', test_hors_ligne, 3600), ('Exports Excel', test_export, 3600)]:
     print(f'\n— {name} —', flush=True)
     try: scenario(fn, ttl)

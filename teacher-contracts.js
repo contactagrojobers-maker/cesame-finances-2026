@@ -24,9 +24,10 @@
     if(!list.length){printContract(teacher,null);return;}
     const showMoney=!document.body.classList.contains('teachers-limited');
     document.querySelector('#contractTitle').textContent=`Contrats de ${teacher.name}`;
-    document.querySelector('#contractList').innerHTML=`<p class="muted">Un contrat par mois, selon les modules programmés pour ce formateur (page « Gérer les modules »).</p><div class="ws-list">${list.map(c=>`<article class="ws-item"><div class="ws-item-head"><strong>${safe(cap(c.label))}</strong><button class="primary small" data-contract-open="${c.key}" data-teacher="${teacher.id}">Ouvrir / imprimer</button></div><div class="ws-meta">du ${shortD(c.start)} au ${shortD(c.end)} · ${c.modules.length} module(s) · ${c.hours} h${showMoney?` · ${money(c.amount)}`:''}</div><div class="ws-meta">${c.modules.map(m=>safe(m.name)).join(' · ')}</div></article>`).join('')}</div>`;
+    document.querySelector('#contractList').innerHTML=`<p class="muted">Un contrat par mois, selon les modules programmés pour ce formateur (page « Gérer les modules »).</p><div class="ws-list">${list.map(c=>`<article class="ws-item"><div class="ws-item-head"><strong>${safe(cap(c.label))}</strong><button class="primary small" data-contract-open="${c.key}" data-teacher="${teacher.id}">Ouvrir / imprimer</button></div><div class="ws-meta">du ${shortD(c.start)} au ${shortD(c.end)} · ${c.modules.length} module(s) · ${c.hours} h${showMoney?` · ${money(c.amount)}`:''}${showMoney&&window.cesameTeacherPay?' · '+window.cesameTeacherPay.statusChip(teacher,c.key):''}</div><div class="ws-meta">${c.modules.map(m=>safe(m.name)).join(' · ')}</div></article>`).join('')}</div>`;
     box.classList.remove('hidden');
   };
+  window.cesameContracts={contractsOf,monthLabel,cap};
   function printContract(teacher,contract){
     if(!teacher.cni){const cni=window.prompt(`Saisissez le numéro de CNI de ${teacher.name} :`,'');if(cni===null)return;teacher.cni=cni.trim();save();if(typeof syncNow==='function')syncNow();}
     const modules=contract?contract.modules:[];

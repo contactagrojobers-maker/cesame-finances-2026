@@ -92,3 +92,14 @@ button.danger{color:var(--red)}
 .scope-disabled{opacity:.45}
 .teacher-head{position:relative}
 .teacher-edit{margin-left:auto;align-self:flex-start}
+
+/* Paiements des formateurs */
+.tp-card{width:min(760px,100%)}
+.tp-stats{grid-template-columns:repeat(3,1fr)}
+.tp-figures{display:flex;flex-wrap:wrap;gap:18px;font-size:13.5px;margin:8px 0}
+.tp-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.tp-table th,.tp-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.tp-table .right{text-align:right}
+.tp-contract{cursor:default}
+.tp-due{background:#fff4e0 !important;color:#7a4a00 !important}
+.teachers-limited .money-only{display:none !important}

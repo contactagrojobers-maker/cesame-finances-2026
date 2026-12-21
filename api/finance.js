@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
       }
       /* Accès pédagogique : les montants restent ceux du serveur, quoi que le navigateur envoie. */
       ((changes.upsert || {}).trainingModules || []).forEach(m => { const old = before.modules.get(String(m.id)); m.amount = old ? Number(old.amount || 0) : 0; });
-      ((changes.upsert || {}).teachers || []).forEach(t => { const old = before.teachers.get(String(t.id)); t.paid = old ? Number(old.paid || 0) : 0; });
+      ((changes.upsert || {}).teachers || []).forEach(t => { const old = before.teachers.get(String(t.id)); t.paid = old ? Number(old.paid || 0) : 0; t.payments = old && Array.isArray(old.payments) ? old.payments : []; });
       if (changes.remove) { delete changes.remove.teachers; }  /* suppression d'un formateur réservée à l'accès complet */
       /* Formateurs concernés par cette modification (directement ou par un module). */
       const touched = new Set(((changes.upsert || {}).teachers || []).map(t => String(t.id)));

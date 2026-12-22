@@ -3,6 +3,7 @@
 (() => {
   const safe = v => (typeof escape === 'function' ? escape(v == null ? '' : String(v)) : String(v == null ? '' : v));
   const C = () => window.cesameContracts;
+  const CATEGORY = 'Rémunération formateurs';
   const MODES = ['Espèces', 'Mobile Money', 'Orange Money', 'Virement', 'Chèque'];
   const today = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Douala' });
   const shortD = v => v ? new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${v}T12:00:00`)) : '—';
@@ -83,8 +84,9 @@
       const kindValue = amount >= r.rest ? 'solde' : 'avance';
       const expenseId = 'SOR-' + Date.now().toString().slice(-8);
       if (!Array.isArray(t.payments)) t.payments = [];
-      t.payments.push({ id: 'PF-' + Date.now(), contract: key, amount, date: form.date.value, mode: form.mode.value, note: form.note.value.trim(), kind: kindValue, expenseId, by: data.user.name });
-      data.expenses.unshift({ id: expenseId, label: `Rémunération — ${t.name} — ${C().cap(r.label)} (${kindValue === 'solde' ? 'solde' : 'avance'})`, category: 'Personnel', date: form.date.value, amount, status: 'payée', validator: data.user.name, mode: form.mode.value });
+      const paymentId = 'PF-' + Date.now();
+      t.payments.push({ id: paymentId, contract: key, amount, date: form.date.value, mode: form.mode.value, note: form.note.value.trim(), kind: kindValue, expenseId, by: data.user.name });
+      data.expenses.unshift({ id: expenseId, label: `Rémunération — ${t.name} — ${C().cap(r.label)} (${kindValue === 'solde' ? 'solde' : 'avance'})`, category: CATEGORY, date: form.date.value, amount, status: 'payée', validator: data.user.name, mode: form.mode.value, source: 'teacher-payment', teacherId: t.id, paymentId });
       t.paid = Number(t.paid || 0) + amount; recompute(t);
       addAudit(`${data.user.name} a payé ${money(amount)} à ${t.name} pour le ${r.label.replace('Contrat de ', 'contrat de ')} (${kindValue})`);
       save(); renderAll(); if (typeof syncNow === 'function') syncNow();
@@ -121,5 +123,40 @@
     if ((el = e.target.closest('[data-tp-delete]'))) { cancelPayment(current, el.dataset.tpDelete); return; }
     if (e.target.closest('[data-tp-export]')) exportAll();
   }, true);
-  window.cesameTeacherPay = { ledger, statusChip, show, recompute };
+  /* ---------- Les paiements de formateurs ne se saisissent pas à la main ---------- */
+  /* Une sortie créée par « Paiements » d'un formateur est verrouillée dans la page Sorties :
+     on la corrige ou on l'annule uniquement depuis Formateurs → Paiements. */
+  const lockedIds = () => { const ids = new Set(); (data.teachers || []).forEach(t => paymentsOf(t).forEach(p => p.expenseId && ids.add(p.expenseId))); (data.expenses || []).forEach(e => { if (e.source === 'teacher-payment' || e.category === CATEGORY) ids.add(e.id); }); return ids; };
+  const isLocked = id => lockedIds().has(id);
+  function lockRows() {
+    const ids = lockedIds(); if (!ids.size) return;
+    document.querySelectorAll('#expenseTable tr').forEach(tr => {
+      const b = tr.querySelector('[data-delete-expense],[data-edit-expense]'); if (!b) return;
+      const id = b.dataset.deleteExpense || b.dataset.editExpense; if (!ids.has(id)) return;
+      const cell = b.closest('td'); const e = data.expenses.find(x => x.id === id);
+      cell.innerHTML = `<span class="tp-lock" title="Paiement de formateur : à modifier ou annuler depuis Formateurs → Paiements">🔒 Formateur</span>${e && e.teacherId ? ` <button class="action-mini" data-teacher-pay="${e.teacherId}">Voir</button>` : ''}`;
+    });
+  }
+  if (typeof renderTables === 'function') { const baseRenderTables = renderTables; renderTables = function () { baseRenderTables.apply(this, arguments); lockRows(); }; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-delete-expense],[data-edit-expense]'); if (!b) return;
+    if (isLocked(b.dataset.deleteExpense || b.dataset.editExpense)) { e.preventDefault(); e.stopImmediatePropagation(); toast('Paiement de formateur : il se modifie ou s’annule depuis Formateurs → Paiements.'); }
+  }, true);
+  /* Saisie manuelle d'une sortie qui ressemble à un paiement de formateur : refusée. */
+  const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  function looksLikeTeacherPay(label) {
+    const l = norm(label); if (!l) return false;
+    const payWord = /(remuneration|paiement|payement|prestation|avance|solde|honoraire|salaire|motivation)/.test(l);
+    if (/formateur|formatrice|enseignant/.test(l) && payWord) return true;
+    return payWord && (data.teachers || []).some(t => { const n = norm(t.name).replace(/^(m|mme|mlle|mr|monsieur|madame)\.? /, ''); const first = n.split(' ')[0]; return (n.length >= 4 && l.includes(n)) || (first.length >= 4 && l.includes(first)); });
+  }
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'operationForm' || typeof currentType === 'undefined' || currentType !== 'expense') return;
+    const label = (e.target.querySelector('[name=label]') || {}).value;
+    if (looksLikeTeacherPay(label)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      toast('Les paiements des formateurs ne se saisissent pas ici : utilisez Formateurs → Paiements. La sortie de caisse s’enregistre alors toute seule.');
+    }
+  }, true);
+  window.cesameTeacherPay = { ledger, statusChip, show, recompute, looksLikeTeacherPay };
 })();

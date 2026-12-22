@@ -103,3 +103,4 @@ button.danger{color:var(--red)}
 .tp-contract{cursor:default}
 .tp-due{background:#fff4e0 !important;color:#7a4a00 !important}
 .teachers-limited .money-only{display:none !important}
+.tp-lock{font-size:12px;font-weight:700;color:#5b6b66;background:#eef2f1;border-radius:12px;padding:3px 8px;white-space:nowrap}

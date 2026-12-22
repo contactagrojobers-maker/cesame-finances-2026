@@ -195,6 +195,16 @@ def test_paiements_formateurs(browser, errors):
     t = next(x for x in db()['document']['teachers'] if x['id'] == 'FOR-1')
     check('Annulation d’un paiement (et de sa sortie)', len(t['payments']) == 1 and not any(x['id'] == t['payments'][0].get('expenseId') and False for x in [])) 
     d.click('[data-tp-close]')
+    d.click('[data-page="expenses"]'); time.sleep(1)
+    row = d.locator('#expenseTable tr:has-text("Formateur Un")').first
+    check('Sorties : le paiement du formateur apparaît verrouillé', '🔒' in row.inner_text() and row.locator('[data-delete-expense]').count() == 0, row.inner_text()[:120])
+    n0 = len(db()['document']['expenses'])
+    d.evaluate("()=>openModal('expense')"); d.fill('#formFields input[name=label]', 'Avance formateur Un décembre'); d.fill('#formFields input[name=amount]', '5000'); d.click('#operationForm button[type=submit]'); time.sleep(3)
+    check('Saisie manuelle d’un paiement de formateur refusée', len(db()['document']['expenses']) == n0)
+    d.keyboard.press('Escape'); d.evaluate("()=>{document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'))}")
+    d.evaluate("()=>openModal('expense')"); d.fill('#formFields input[name=label]', 'Achat craie'); d.fill('#formFields input[name=amount]', '2000'); d.click('#operationForm button[type=submit]'); time.sleep(3)
+    check('Les autres sorties se saisissent normalement', len(db()['document']['expenses']) == n0 + 1)
+    d.click('[data-page="teachers"]')
     with d.expect_download() as dl: d.click('[data-tp-export]')
     check('Export Excel des paiements par formateur et par mois', dl.value.suggested_filename.startswith('paiements-formateurs'))
 

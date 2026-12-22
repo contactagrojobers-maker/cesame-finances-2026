@@ -1,9 +1,9 @@
-/* Paiements des formateurs, contrat par contrat (un contrat = un mois) :
-   montant prévu, avances, solde, reste à payer, dates de paiement. Chaque paiement crée aussi la sortie de caisse. */
+/* Suivi des paiements des formateurs, contrat par contrat (un contrat = un mois) :
+   montant prévu, avances, solde, reste à payer, dates de paiement.
+   C'est un suivi seulement : aucune sortie n'est créée ; la sortie de caisse se saisit à la main dans « Sorties ». */
 (() => {
   const safe = v => (typeof escape === 'function' ? escape(v == null ? '' : String(v)) : String(v == null ? '' : v));
   const C = () => window.cesameContracts;
-  const CATEGORY = 'Rémunération formateurs';
   const MODES = ['Espèces', 'Mobile Money', 'Orange Money', 'Virement', 'Chèque'];
   const today = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Douala' });
   const shortD = v => v ? new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${v}T12:00:00`)) : '—';
@@ -72,8 +72,9 @@
       <label>Mode<select name="mode">${MODES.map(m => `<option>${m}</option>`).join('')}</select></label>
       <label>Note (facultatif)<input name="note" maxlength="200" placeholder="Ex. avance demandée par le formateur" /></label>
       <p class="wide muted" id="tpKind"></p>
+      <p class="wide form-hint">Ce paiement est noté dans le suivi du formateur seulement. La sortie de caisse se saisit à la main dans « Sorties ».</p>
       <p id="tpError" class="login-error wide" hidden></p>
-      <div class="form-actions wide"><button type="button" class="secondary" data-tp-back="${teacherId}">Retour</button><button type="submit" class="primary">Enregistrer le paiement</button></div></form>`;
+      <div class="form-actions wide"><button type="button" class="secondary" data-tp-back="${teacherId}">Retour</button><button type="submit" class="primary">Noter ce paiement</button></div></form>`;
     const form = document.querySelector('#tpForm');
     const kind = () => { const a = Number(form.amount.value || 0); document.querySelector('#tpKind').textContent = a >= r.rest ? 'Ce paiement solde le contrat de ce mois.' : `Avance : il restera ${money(r.rest - a)} à payer pour ce mois.`; };
     form.amount.oninput = kind; kind();
@@ -82,24 +83,21 @@
       const amount = Math.round(Number(form.amount.value || 0)), err = document.querySelector('#tpError');
       if (!(amount > 0) || amount > r.rest) { err.textContent = `Le montant doit être compris entre 1 et ${money(r.rest)}.`; err.hidden = false; return; }
       const kindValue = amount >= r.rest ? 'solde' : 'avance';
-      const expenseId = 'SOR-' + Date.now().toString().slice(-8);
       if (!Array.isArray(t.payments)) t.payments = [];
       const paymentId = 'PF-' + Date.now();
-      t.payments.push({ id: paymentId, contract: key, amount, date: form.date.value, mode: form.mode.value, note: form.note.value.trim(), kind: kindValue, expenseId, by: data.user.name });
-      data.expenses.unshift({ id: expenseId, label: `Rémunération — ${t.name} — ${C().cap(r.label)} (${kindValue === 'solde' ? 'solde' : 'avance'})`, category: CATEGORY, date: form.date.value, amount, status: 'payée', validator: data.user.name, mode: form.mode.value, source: 'teacher-payment', teacherId: t.id, paymentId });
+      t.payments.push({ id: paymentId, contract: key, amount, date: form.date.value, mode: form.mode.value, note: form.note.value.trim(), kind: kindValue, by: data.user.name });
       t.paid = Number(t.paid || 0) + amount; recompute(t);
       addAudit(`${data.user.name} a payé ${money(amount)} à ${t.name} pour le ${r.label.replace('Contrat de ', 'contrat de ')} (${kindValue})`);
       save(); renderAll(); if (typeof syncNow === 'function') syncNow();
-      toast(kindValue === 'solde' ? 'Contrat du mois soldé.' : 'Avance enregistrée.');
+      toast(kindValue === 'solde' ? 'Contrat du mois noté comme soldé. Pensez à saisir la sortie dans « Sorties ».' : 'Avance notée. Pensez à saisir la sortie dans « Sorties ».');
       show(teacherId);
     };
   }
 
   function cancelPayment(teacherId, paymentId) {
     const t = data.teachers.find(x => x.id === teacherId); const p = t && paymentsOf(t).find(x => x.id === paymentId); if (!p) return;
-    if (!window.confirm(`Annuler le paiement de ${money(p.amount)} du ${shortD(p.date)} ? La sortie de caisse correspondante sera aussi supprimée.`)) return;
+    if (!window.confirm(`Annuler le paiement de ${money(p.amount)} du ${shortD(p.date)} ? (Les Sorties ne sont pas modifiées : si une sortie a été saisie pour ce paiement, corrigez-la dans Sorties.)`)) return;
     t.payments = paymentsOf(t).filter(x => x.id !== paymentId);
-    data.expenses = data.expenses.filter(x => x.id !== p.expenseId);
     t.paid = Math.max(0, Number(t.paid || 0) - Number(p.amount || 0)); recompute(t);
     addAudit(`${data.user.name} a annulé un paiement de ${money(p.amount)} à ${t.name}`);
     save(); renderAll(); if (typeof syncNow === 'function') syncNow(); toast('Paiement annulé.'); show(teacherId);
@@ -123,40 +121,5 @@
     if ((el = e.target.closest('[data-tp-delete]'))) { cancelPayment(current, el.dataset.tpDelete); return; }
     if (e.target.closest('[data-tp-export]')) exportAll();
   }, true);
-  /* ---------- Les paiements de formateurs ne se saisissent pas à la main ---------- */
-  /* Une sortie créée par « Paiements » d'un formateur est verrouillée dans la page Sorties :
-     on la corrige ou on l'annule uniquement depuis Formateurs → Paiements. */
-  const lockedIds = () => { const ids = new Set(); (data.teachers || []).forEach(t => paymentsOf(t).forEach(p => p.expenseId && ids.add(p.expenseId))); (data.expenses || []).forEach(e => { if (e.source === 'teacher-payment' || e.category === CATEGORY) ids.add(e.id); }); return ids; };
-  const isLocked = id => lockedIds().has(id);
-  function lockRows() {
-    const ids = lockedIds(); if (!ids.size) return;
-    document.querySelectorAll('#expenseTable tr').forEach(tr => {
-      const b = tr.querySelector('[data-delete-expense],[data-edit-expense]'); if (!b) return;
-      const id = b.dataset.deleteExpense || b.dataset.editExpense; if (!ids.has(id)) return;
-      const cell = b.closest('td'); const e = data.expenses.find(x => x.id === id);
-      cell.innerHTML = `<span class="tp-lock" title="Paiement de formateur : à modifier ou annuler depuis Formateurs → Paiements">🔒 Formateur</span>${e && e.teacherId ? ` <button class="action-mini" data-teacher-pay="${e.teacherId}">Voir</button>` : ''}`;
-    });
-  }
-  if (typeof renderTables === 'function') { const baseRenderTables = renderTables; renderTables = function () { baseRenderTables.apply(this, arguments); lockRows(); }; }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-delete-expense],[data-edit-expense]'); if (!b) return;
-    if (isLocked(b.dataset.deleteExpense || b.dataset.editExpense)) { e.preventDefault(); e.stopImmediatePropagation(); toast('Paiement de formateur : il se modifie ou s’annule depuis Formateurs → Paiements.'); }
-  }, true);
-  /* Saisie manuelle d'une sortie qui ressemble à un paiement de formateur : refusée. */
-  const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-  function looksLikeTeacherPay(label) {
-    const l = norm(label); if (!l) return false;
-    const payWord = /(remuneration|paiement|payement|prestation|avance|solde|honoraire|salaire|motivation)/.test(l);
-    if (/formateur|formatrice|enseignant/.test(l) && payWord) return true;
-    return payWord && (data.teachers || []).some(t => { const n = norm(t.name).replace(/^(m|mme|mlle|mr|monsieur|madame)\.? /, ''); const first = n.split(' ')[0]; return (n.length >= 4 && l.includes(n)) || (first.length >= 4 && l.includes(first)); });
-  }
-  document.addEventListener('submit', e => {
-    if (e.target.id !== 'operationForm' || typeof currentType === 'undefined' || currentType !== 'expense') return;
-    const label = (e.target.querySelector('[name=label]') || {}).value;
-    if (looksLikeTeacherPay(label)) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      toast('Les paiements des formateurs ne se saisissent pas ici : utilisez Formateurs → Paiements. La sortie de caisse s’enregistre alors toute seule.');
-    }
-  }, true);
-  window.cesameTeacherPay = { ledger, statusChip, show, recompute, looksLikeTeacherPay };
+  window.cesameTeacherPay = { ledger, statusChip, show, recompute };
 })();
